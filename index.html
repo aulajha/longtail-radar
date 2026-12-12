@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LongTail Radar — Solana Token Scanner & Paper Trading</title>
+<meta name="description" content="Scan Solana ecosystem momentum with CoinGecko data, size positions, paper-trade with virtual SOL, and track risk.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">📡</div>
+    <div>
+      <h1>LongTail <span>Radar</span></h1>
+      <p>Solana momentum scanner · paper trading · risk desk</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="dataMode" class="badge badge-sample" title="Data source">SAMPLE DATA</span>
+    <button id="settingsBtn" class="btn btn-ghost" type="button">⚙ API Key</button>
+    <button id="walletBtn" class="btn btn-primary" type="button">Connect Wallet</button>
+  </div>
+</header>
+
+<section class="ticker" id="ticker" aria-label="Market ticker"></section>
+
+<main class="layout">
+  <!-- Scanner -->
+  <section class="card scanner-card">
+    <div class="card-head">
+      <h2>🔎 Solana Token Scanner</h2>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search token…" aria-label="Search token">
+        <select id="filter" aria-label="Filter">
+          <option value="all">All tokens</option>
+          <option value="gainers">Top gainers 24h</option>
+          <option value="losers">Top losers 24h</option>
+          <option value="momentum">High momentum (≥70)</option>
+          <option value="volume">High volume</option>
+        </select>
+        <button id="refreshBtn" class="btn btn-ghost" type="button">↻ Refresh</button>
+      </div>
+    </div>
+    <p class="hint" id="scannerHint">Momentum score blends 1h/24h/7d change, volume vs market cap, and distance from ATH. Click a row to inspect &amp; trade.</p>
+    <div class="table-wrap">
+      <table id="scannerTable">
+        <thead>
+          <tr>
+            <th data-sort="rank">#</th>
+            <th data-sort="name">Token</th>
+            <th data-sort="price" class="num">Price</th>
+            <th data-sort="chg1h" class="num">1h %</th>
+            <th data-sort="chg24h" class="num">24h %</th>
+            <th data-sort="volume" class="num">Volume 24h</th>
+            <th data-sort="mcap" class="num">Market Cap</th>
+            <th data-sort="momentum" class="num">Momentum</th>
+            <th>7d</th>
+          </tr>
+        </thead>
+        <tbody id="scannerBody"></tbody>
+      </table>
+    </div>
+    <p class="foot-note" id="updatedAt"></p>
+  </section>
+
+  <!-- Detail + trade -->
+  <aside class="side">
+    <section class="card" id="detailCard">
+      <div class="card-head"><h2 id="detailTitle">Token Detail</h2><span id="detailMomentum" class="badge"></span></div>
+      <div class="detail-price"><span id="detailPrice">—</span><span id="detailChg"></span></div>
+      <canvas id="spark" width="640" height="180" aria-label="7 day price sparkline"></canvas>
+      <div class="stat-grid" id="detailStats"></div>
+    </section>
+
+    <section class="card" id="tradeCard">
+      <div class="card-head"><h2>📝 Paper Trade</h2><span class="badge badge-paper">VIRTUAL · NO REAL FUNDS</span></div>
+      <div class="balance-row">
+        <div><label>Virtual balance</label><strong id="balanceSol">100.00 SOL</strong><small id="balanceUsd"></small></div>
+        <div><label>Portfolio value</label><strong id="portfolioVal">—</strong><small id="portfolioPnl"></small></div>
+      </div>
+      <div class="trade-tabs">
+        <button id="tabBuy" class="tab active-buy" type="button">BUY</button>
+        <button id="tabSell" class="tab" type="button">SELL</button>
+      </div>
+      <label class="field">Amount (SOL)
+        <input id="tradeSol" type="number" min="0" step="0.1" value="2">
+      </label>
+      <div class="pct-row">
+        <button type="button" data-pct="10">10%</button>
+        <button type="button" data-pct="25">25%</button>
+        <button type="button" data-pct="50">50%</button>
+        <button type="button" data-pct="100">MAX</button>
+      </div>
+      <div class="sizing">
+        <label class="field">Risk per trade (% of balance)
+          <input id="riskPct" type="number" min="0.1" max="10" step="0.5" value="2">
+        </label>
+        <label class="field">Stop distance (%)
+          <input id="stopPct" type="number" min="1" max="50" step="1" value="10">
+        </label>
+      </div>
+      <p class="hint" id="sizingHint"></p>
+      <button id="execBtn" class="btn btn-buy btn-block" type="button">Buy with virtual SOL</button>
+      <button id="resetBtn" class="btn btn-ghost btn-block" type="button">Reset paper account (100 SOL)</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>💼 Positions</h2></div>
+      <div id="positions"><p class="empty">No positions yet. Pick a token and place a paper trade.</p></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>🛡 Risk Desk</h2></div>
+      <div class="stat-grid" id="riskStats"></div>
+      <div class="risk-bar-wrap"><label>Exposure (invested / equity)</label><div class="risk-bar"><div id="exposureBar"></div></div></div>
+      <div class="risk-bar-wrap"><label>Largest position concentration</label><div class="risk-bar"><div id="concBar"></div></div></div>
+      <p class="hint" id="riskHint"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>◎ Solana Wallet</h2><span id="walletBadge" class="badge">NOT CONNECTED</span></div>
+      <div id="walletInfo"><p class="empty">Connect Phantom, or explore with the demo wallet. Balance and recent signatures are read live from Solana mainnet RPC — read-only, no transactions are ever sent.</p></div>
+      <button id="demoWalletBtn" class="btn btn-ghost btn-block" type="button">Use demo wallet (read-only)</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>🧾 Trade History</h2></div>
+      <div id="history"><p class="empty">No paper trades yet.</p></div>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <p>Built for the <strong>Long Tail: CoinGecko × Superteam Solana Hackathon</strong> — Trading &amp; Financial Markets track.
+  Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> ·
+  On-chain reads via Solana JSON-RPC. Paper trading only — not financial advice.</p>
+</footer>
+
+<div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-box">
+    <h2 id="settingsTitle">CoinGecko API Key</h2>
+    <p>Paste your CoinGecko <strong>Analyst</strong> API key to switch from sample/public data to live Pro data
+    (<code>pro-api.coingecko.com</code>). The key is stored only in your browser's localStorage and sent only to CoinGecko.</p>
+    <label class="field">Analyst API key
+      <input id="apiKeyInput" type="password" placeholder="CG-…" autocomplete="off">
+    </label>
+    <div class="modal-actions">
+      <button id="saveKeyBtn" class="btn btn-primary" type="button">Save &amp; reload data</button>
+      <button id="clearKeyBtn" class="btn btn-ghost" type="button">Clear key</button>
+      <button id="closeSettingsBtn" class="btn btn-ghost" type="button">Close</button>
+    </div>
+    <p class="hint" id="keyStatus"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
