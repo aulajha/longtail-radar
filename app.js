@@ -95,10 +95,28 @@ function momentumScore(t) {
 }
 
 /* ---------- CoinGecko data layer ---------- */
+// CoinGecko's solana-ecosystem category includes dollar stablecoins near the
+// top by market cap. They have no momentum to scan, so exclude them.
+const STABLECOIN_IDS = new Set([
+  "tether", "usd-coin", "dai", "paypal-usd", "first-digital-usd",
+  "usds", "ethena-usde", "usdd", "true-usd", "pax-dollar",
+  "frax", "liquity-usd", "mountain-protocol-usdm", "usual-usd",
+]);
+const STABLECOIN_SYMBOLS = new Set([
+  "USDT", "USDC", "DAI", "PYUSD", "FDUSD", "USDS", "USDE", "USDD",
+  "TUSD", "USDP", "FRAX", "LUSD", "USDM", "USD0", "USD1", "GUSD", "BUSD",
+  "USDG", "USYC", "EURC", "EURT",
+]);
+function isStablecoin(t) {
+  const sym = (t.symbol || "").toUpperCase();
+  // Any symbol carrying "USD" (USDT, PYUSD, syrupUSDC, apxUSD…) is a
+  // dollar-pegged token, including ones too new for the list above.
+  return STABLECOIN_IDS.has(t.id) || STABLECOIN_SYMBOLS.has(sym) || sym.includes("USD");
+}
 async function fetchCoinGecko() {
   const key = localStorage.getItem(LS.key) || "";
   const path = "/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc" +
-    "&per_page=50&page=1&sparkline=true&price_change_percentage=1h,24h,7d";
+    "&per_page=100&page=1&sparkline=true&price_change_percentage=1h,24h,7d";
   const attempts = [];
   if (key) attempts.push({ mode: "live", url: "https://pro-api.coingecko.com/api/v3" + path, headers: { "x-cg-pro-api-key": key } });
   attempts.push({ mode: "public", url: "https://api.coingecko.com/api/v3" + path, headers: {} });
@@ -109,7 +127,9 @@ async function fetchCoinGecko() {
       if (!res.ok) continue;
       const data = await res.json();
       if (!Array.isArray(data) || !data.length) continue;
-      return { mode: a.mode, tokens: data.map(mapCoin) };
+      const mapped = data.map(mapCoin).filter((t) => !isStablecoin(t));
+      if (!mapped.length) continue;
+      return { mode: a.mode, tokens: mapped };
     } catch (e) { /* try next tier */ }
   }
   return { mode: "sample", tokens: SAMPLE.map((t) => ({ ...t })) };
